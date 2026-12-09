@@ -32,7 +32,7 @@ public class CommandNavigationTests : RemapperTestBase
         Assert.Equal("block: +LAlt +Left -Left -LAlt", Down(Vk.OpenBracket));
 
     [Fact]
-    public void Cmd_close_bracket_goes_forward() =>
+    public void Cmd_close_bracket_goes_forwa rd() =>
         Assert.Equal("block: +LAlt +Right -Right -LAlt", Down(Vk.CloseBracket));
 
     [Fact]
