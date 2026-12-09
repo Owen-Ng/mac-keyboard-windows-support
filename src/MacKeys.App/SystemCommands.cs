@@ -25,7 +25,7 @@ internal static class SystemCommands
             case Command.ToggleDoNotDisturb:
                 // Windows has no public API to toggle Do Not Disturb, so open the notification
                 // centre (Win+N), where its bell button is.
-                KeySender.Send([new(Vk.LWin, true), new(0x4E /* N */, true), new(0x4E, false), new(Vk.LWin, false)]);
+                InputSender.Send([new KeyOut(Vk.LWin, true), new KeyOut(0x4E /* N */, true), new KeyOut(0x4E, false), new KeyOut(Vk.LWin, false)]);
                 break;
         }
     }
@@ -34,9 +34,9 @@ internal static class SystemCommands
     private static void ToggleSearch()
     {
         if (IsSearchInFront())
-            KeySender.Send([new(Vk.Escape, true), new(Vk.Escape, false)]);
+            InputSender.Send([new KeyOut(Vk.Escape, true), new KeyOut(Vk.Escape, false)]);
         else
-            KeySender.Send([new(Vk.LWin, true), new(Vk.S, true), new(Vk.S, false), new(Vk.LWin, false)]);
+            InputSender.Send([new KeyOut(Vk.LWin, true), new KeyOut(Vk.S, true), new KeyOut(Vk.S, false), new KeyOut(Vk.LWin, false)]);
     }
 
     private static bool IsSearchInFront()

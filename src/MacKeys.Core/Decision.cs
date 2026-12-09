@@ -9,6 +9,14 @@ public sealed record KeyOut(ushort Vk, bool Down) : Output
     public override string ToString() => (Down ? "+" : "-") + MacKeys.Core.Vk.Name(Vk);
 }
 
+public enum MouseButton { Left, Right, Middle }
+
+/// <summary>Inject a mouse button press or release at the current pointer position.</summary>
+public sealed record MouseOut(MouseButton Button, bool Down) : Output
+{
+    public override string ToString() => (Down ? "+" : "-") + Button + "Button";
+}
+
 /// <summary>A system action that has no key code (brightness, Do Not Disturb).</summary>
 public sealed record CommandOut(Command Command) : Output
 {

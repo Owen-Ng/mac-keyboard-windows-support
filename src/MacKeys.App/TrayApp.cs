@@ -16,6 +16,7 @@ internal sealed class TrayApp : ApplicationContext
     private readonly Settings _settings = Settings.Load(SettingsPath);
     private readonly bool _isAdmin = new WindowsPrincipal(WindowsIdentity.GetCurrent()).IsInRole(WindowsBuiltInRole.Administrator);
     private readonly KeyboardHook _hook;
+    private readonly MouseHook _mouseHook;
     private readonly NotifyIcon _tray;
     private readonly ToolStripMenuItem _enabledItem;
     private readonly ToolStripMenuItem _startupItem;
@@ -38,6 +39,7 @@ internal sealed class TrayApp : ApplicationContext
         _tray.MouseClick += (_, e) => { if (e.Button == MouseButtons.Left) SetEnabled(!_settings.Enabled); };
 
         _hook = new KeyboardHook(OnKey);
+        _mouseHook = new MouseHook(OnMouseButton);
 
         // Locking the PC can swallow key releases; start clean afterwards so no modifier stays "held".
         SystemEvents.SessionSwitch += OnSessionSwitch;
@@ -55,10 +57,20 @@ internal sealed class TrayApp : ApplicationContext
         return decision.Suppress;
     }
 
+    private bool OnMouseButton(MouseButton button, bool down)
+    {
+        if (!_settings.Enabled) return false;
+
+        var decision = _remapper.ProcessMouse(button, down);
+        if (DebugLog.Enabled && decision.Suppress) DebugLog.Write($"{(down ? "down" : "up  ")} {button}Button -> {decision}");
+        Perform(decision.Outputs);
+        return decision.Suppress;
+    }
+
     private static void Perform(IReadOnlyList<Output> outputs)
     {
         if (outputs.Count == 0) return;
-        KeySender.Send(outputs.OfType<KeyOut>());
+        InputSender.Send(outputs);
         foreach (var c in outputs.OfType<CommandOut>()) SystemCommands.Run(c.Command);
     }
 
@@ -95,6 +107,7 @@ internal sealed class TrayApp : ApplicationContext
         Perform(_remapper.Reset());
         SystemEvents.SessionSwitch -= OnSessionSwitch;
         _hook.Dispose();
+        _mouseHook.Dispose();
         _tray.Visible = false;
         _tray.Dispose();
         base.ExitThreadCore();

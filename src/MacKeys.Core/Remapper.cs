@@ -37,6 +37,10 @@ public sealed class Remapper
     // Keys we re-sent under an injected Alt (Option + unmapped key); their release is re-sent too.
     private readonly HashSet<ushort> _resent = [];
 
+    // Mouse buttons whose press we re-sent under Ctrl (Command + click).
+    private readonly HashSet<MouseButton> _heldButtons = [];
+    private bool _clickCtrl;    // we injected Ctrl for Command + click
+
     private bool _cmd;
     private bool _fn;
     private bool _fnUsed;
@@ -81,16 +85,51 @@ public sealed class Remapper
         return Decision.Pass;
     }
 
+    /// <summary>Feed every non-injected mouse button event; says whether to block it and what to inject.</summary>
+    public Decision ProcessMouse(MouseButton button, bool down)
+    {
+        if (!down)
+        {
+            if (!_heldButtons.Remove(button)) return Decision.Pass;
+            var released = new List<Output> { new MouseOut(button, false) };
+            if (_clickCtrl)
+            {
+                _clickCtrl = false;
+                _osDown.Remove(Vk.LCtrl);
+                released.Add(new KeyOut(Vk.LCtrl, false));
+            }
+            return Decision.Block([.. released]);
+        }
+
+        // Command + left click becomes Ctrl + click; other buttons stay as they are.
+        if (!_cmd || button != MouseButton.Left) return Decision.Pass;
+
+        var outputs = new List<Output>();
+        if (!Held(Mods.Ctrl))
+        {
+            _clickCtrl = true;
+            _osDown.Add(Vk.LCtrl);
+            outputs.Add(new KeyOut(Vk.LCtrl, true));
+        }
+        _heldButtons.Add(button);
+        outputs.Add(new MouseOut(button, true));
+        return Decision.Block([.. outputs]);
+    }
+
     /// <summary>Forgets all held keys and returns the releases for anything this remapper injected and still holds.</summary>
     public IReadOnlyList<Output> Reset()
     {
         var outputs = new List<Output>();
+        foreach (var b in _heldButtons) outputs.Add(new MouseOut(b, false));
+        if (_clickCtrl) outputs.Add(new KeyOut(Vk.LCtrl, false));
         foreach (var vk in _resent) outputs.Add(new KeyOut(vk, false));
         if (_optionAlt || _switcherAlt) outputs.Add(new KeyOut(Vk.LAlt, false));
 
         _osDown.Clear();
         _swallowed.Clear();
         _resent.Clear();
+        _heldButtons.Clear();
+        _clickCtrl = false;
         _cmd = _fn = _fnUsed = _option = _optionAlt = _switcherAlt = false;
         return outputs;
     }
