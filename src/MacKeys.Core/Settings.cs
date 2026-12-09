@@ -9,6 +9,9 @@ public sealed class Settings
 
     public bool Enabled { get; set; } = true;
 
+    /// <summary>The first-run "look for the icon" message has been shown.</summary>
+    public bool WelcomeShown { get; set; }
+
     /// <summary>Reads settings; a missing or unreadable file gives the defaults.</summary>
     public static Settings Load(string path)
     {

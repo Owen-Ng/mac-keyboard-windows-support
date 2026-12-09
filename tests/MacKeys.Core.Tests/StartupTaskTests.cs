@@ -6,13 +6,13 @@ namespace MacKeys.Core.Tests;
 public class StartupTaskTests
 {
     private static readonly XNamespace Ns = "http://schemas.microsoft.com/windows/2004/02/mit/task";
-    private readonly XDocument _xml = XDocument.Parse(StartupTask.BuildXml(@"C:\Apps\MacKeys\MacKeys.exe", @"PC\owen"));
+    private readonly XDocument _xml = XDocument.Parse(StartupTask.BuildXml(@"C:\Apps\MacKeys\MacKeys.exe", @"PC\alex"));
 
     private string Value(params string[] path) =>
         path.Aggregate(_xml.Root!, (e, name) => e.Element(Ns + name)!).Value;
 
     [Fact]
-    public void Starts_at_this_users_logon() => Assert.Equal(@"PC\owen", Value("Triggers", "LogonTrigger", "UserId"));
+    public void Starts_at_this_users_logon() => Assert.Equal(@"PC\alex", Value("Triggers", "LogonTrigger", "UserId"));
 
     [Fact]
     public void Runs_with_admin_rights_so_admin_windows_are_remapped() =>

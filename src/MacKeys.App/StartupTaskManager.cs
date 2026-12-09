@@ -21,9 +21,26 @@ internal static class StartupTaskManager
         return p.ExitCode == 0;
     }
 
-    /// <returns>False if the person declined the admin prompt or schtasks failed.</returns>
-    public static bool Install(string exePath)
+    /// <summary>The permanent home of the app, so a copy run from Downloads can be cleaned up safely.</summary>
+    public static readonly string InstallDir =
+        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Programs", "MacKeys");
+
+    /// <summary>Copies the running app to <see cref="InstallDir"/> (if it is not already there) and returns that path.</summary>
+    public static string CopyToInstallDir(string runningExe)
     {
+        var target = Path.Combine(InstallDir, "MacKeys.exe");
+        if (!string.Equals(Path.GetFullPath(runningExe), target, StringComparison.OrdinalIgnoreCase))
+        {
+            Directory.CreateDirectory(InstallDir);
+            File.Copy(runningExe, target, overwrite: true);
+        }
+        return target;
+    }
+
+    /// <returns>False if the person declined the admin prompt or schtasks failed.</returns>
+    public static bool Install(string runningExe)
+    {
+        var exePath = CopyToInstallDir(runningExe);
         var user = $"{Environment.UserDomainName}\\{Environment.UserName}";
         var xmlPath = Path.Combine(Path.GetTempPath(), "MacKeys-task.xml");
         // schtasks reads task XML as UTF-16.

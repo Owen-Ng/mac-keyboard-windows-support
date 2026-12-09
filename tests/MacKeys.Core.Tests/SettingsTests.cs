@@ -23,6 +23,16 @@ public sealed class SettingsTests : IDisposable
     }
 
     [Fact]
+    public void Welcome_message_is_not_yet_shown_on_first_run() => Assert.False(Settings.Load(FilePath).WelcomeShown);
+
+    [Fact]
+    public void Welcome_message_is_shown_only_once()
+    {
+        new Settings { WelcomeShown = true }.Save(FilePath);
+        Assert.True(Settings.Load(FilePath).WelcomeShown);
+    }
+
+    [Fact]
     public void Corrupt_file_falls_back_to_enabled()
     {
         Directory.CreateDirectory(_dir);

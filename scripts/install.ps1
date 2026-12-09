@@ -22,4 +22,4 @@ New-Item -ItemType Directory -Force -Path $target | Out-Null
 Copy-Item (Join-Path $publish 'MacKeys.exe') $target -Force
 
 Start-Process (Join-Path $target 'MacKeys.exe')
-Write-Host 'Mac Keys is running. Right-click the tray icon and choose "Start at login" to start it with Windows.'
+Write-Host 'Mac Keys is running. Right-click the tray icon and choose "Start with Windows" so it starts with Windows.'

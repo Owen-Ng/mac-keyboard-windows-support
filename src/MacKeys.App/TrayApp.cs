@@ -26,7 +26,7 @@ internal sealed class TrayApp : ApplicationContext
     public TrayApp()
     {
         _enabledItem = new ToolStripMenuItem("Enabled", null, (_, _) => SetEnabled(!_settings.Enabled));
-        _startupItem = new ToolStripMenuItem("Start at login", null, (_, _) => ToggleStartup());
+        _startupItem = new ToolStripMenuItem("Start with Windows", null, (_, _) => ToggleStartup());
 
         var menu = new ContextMenuStrip();
         menu.Items.Add(_enabledItem);
@@ -45,6 +45,17 @@ internal sealed class TrayApp : ApplicationContext
         SystemEvents.SessionSwitch += OnSessionSwitch;
 
         UpdateTray();
+        ShowWelcomeOnce();
+    }
+
+    private void ShowWelcomeOnce()
+    {
+        if (_settings.WelcomeShown) return;
+        _tray.ShowBalloonTip(10000, "Mac Keys is on",
+            "Your keyboard now works like a Mac. Look for the \u2318 icon near the clock (it may be under the ^ arrow). "
+            + "Right-click it and choose \"Start with Windows\" so it is always on.", ToolTipIcon.Info);
+        _settings.WelcomeShown = true;
+        _settings.Save(SettingsPath);
     }
 
     private bool OnKey(ushort vk, bool down)
@@ -105,7 +116,7 @@ internal sealed class TrayApp : ApplicationContext
             ? StartupTaskManager.Uninstall()
             : StartupTaskManager.Install(Environment.ProcessPath!);
         if (!ok)
-            _tray.ShowBalloonTip(4000, "Mac Keys", "Start at login was not changed (admin permission is needed).", ToolTipIcon.Warning);
+            _tray.ShowBalloonTip(4000, "Mac Keys", "Nothing changed: Windows needs you to click Yes to allow it.", ToolTipIcon.Warning);
     }
 
     private void OnSessionSwitch(object? sender, SessionSwitchEventArgs e) => Perform(_remapper.Reset());
