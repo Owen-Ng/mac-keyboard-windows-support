@@ -1,0 +1,274 @@
+namespace MacKeys.Core;
+
+/// <summary>
+/// Turns physical key events from an Apple keyboard into Mac-style behaviour on Windows.
+/// Feed it every non-injected key event; it says whether to block the event and what to inject instead.
+/// </summary>
+/// <remarks>
+/// <para>Left Command (LWin), right Command (RWin, acting as fn) and Option (Alt) are never shown to Windows
+/// directly: their combos are translated, and Option alone or Command alone does nothing, as on a Mac.</para>
+/// <para>Shift and Control pass through, so the remapper tracks which modifiers Windows believes are down and
+/// lifts or adds them around each injected shortcut.</para>
+/// </remarks>
+public sealed class Remapper
+{
+    [Flags]
+    private enum Mods { None = 0, Ctrl = 1, Shift = 2, Alt = 4, Win = 8 }
+
+    private static readonly Mods[] ModOrder = [Mods.Ctrl, Mods.Shift, Mods.Alt, Mods.Win];
+
+    /// <summary>One or more key taps, or a system command.</summary>
+    private abstract record Action;
+
+    /// <summary>Tap <c>Key</c> with exactly <c>Mods</c> down. KeepShift adds a held Shift; KeepMods keeps everything held.</summary>
+    private sealed record Chord(Mods Mods, ushort Key, bool KeepShift = false, bool KeepMods = false) : Action;
+
+    private sealed record Sequence(Chord[] Chords) : Action;
+
+    private sealed record Run(Command Command) : Action;
+
+    /// <summary>Block the key and send nothing.</summary>
+    private static readonly Action Nothing = new Sequence([]);
+
+    // Modifier keys Windows currently believes are down: physical pass-through ones plus any we injected and hold.
+    private readonly List<ushort> _osDown = [];
+    // Keys whose press we blocked; their release is blocked too.
+    private readonly HashSet<ushort> _swallowed = [];
+    // Keys we re-sent under an injected Alt (Option + unmapped key); their release is re-sent too.
+    private readonly HashSet<ushort> _resent = [];
+
+    private bool _cmd;
+    private bool _fn;
+    private bool _fnUsed;
+    private bool _option;
+    private bool _optionAlt;    // we injected Alt for Option + unmapped key
+    private bool _switcherAlt;  // we injected Alt for Cmd + Tab
+
+    public Decision Process(ushort vk, bool down)
+    {
+        switch (vk)
+        {
+            case Vk.LWin:
+                return OnCommand(down);
+            case Vk.RWin:
+                return OnFn(down);
+            case Vk.LAlt or Vk.RAlt:
+                return OnOption(down);
+        }
+
+        if (!down) return OnRelease(vk);
+
+        if (ClassOf(vk) != Mods.None)
+        {
+            if (!_osDown.Contains(vk)) _osDown.Add(vk);
+            return Decision.Pass;
+        }
+
+        if (_fn) _fnUsed = true;
+
+        if (_cmd && vk == Vk.Tab) return SwitchApp(vk);
+        if (_switcherAlt && vk is Vk.Left or Vk.Right) return Swallow(vk, new Chord(Mods.None, vk, KeepMods: true));
+
+        var action =
+            _cmd ? CommandAction(vk)
+            : _fn ? FnAction(vk)
+            : _option ? OptionAction(vk)
+            : Held(Mods.Ctrl) ? ControlAction(vk)
+            : FunctionRowAction(vk);
+
+        if (action is not null) return Swallow(vk, action);
+        if (_option) return ResendUnderAlt(vk);
+        return Decision.Pass;
+    }
+
+    // ---------- modifier keys ----------
+
+    private Decision OnCommand(bool down)
+    {
+        _cmd = down;
+        if (down || !_switcherAlt) return Decision.Block();
+        _switcherAlt = false;
+        return Decision.Block([.. ReleaseInjectedAlt()]);
+    }
+
+    private Decision OnFn(bool down)
+    {
+        if (down)
+        {
+            if (!_fn) _fnUsed = false;  // a repeat of a held key is not a new press
+            _fn = true;
+            return Decision.Block();
+        }
+        _fn = false;
+        return _fnUsed ? Decision.Block() : Decision.Block([.. Emit(new Chord(Mods.Win, Vk.Space))]);
+    }
+
+    private Decision OnOption(bool down)
+    {
+        _option = down;
+        if (down || !_optionAlt) return Decision.Block();
+        _optionAlt = false;
+        return Decision.Block([.. ReleaseInjectedAlt()]);
+    }
+
+    private IEnumerable<Output> ReleaseInjectedAlt()
+    {
+        if (_optionAlt || _switcherAlt) yield break;  // the other one still needs it
+        _osDown.Remove(Vk.LAlt);
+        yield return new KeyOut(Vk.LAlt, false);
+    }
+
+    private Decision OnRelease(ushort vk)
+    {
+        if (_swallowed.Remove(vk)) return Decision.Block();
+        if (_resent.Remove(vk)) return Decision.Block(new KeyOut(vk, false));
+        _osDown.Remove(vk);
+        return Decision.Pass;
+    }
+
+    // ---------- layers ----------
+
+    private Action CommandAction(ushort vk) => vk switch
+    {
+        Vk.Q => new Chord(Mods.Alt, Vk.F4),
+        Vk.Z when Held(Mods.Shift) => new Chord(Mods.Ctrl, Vk.Y),
+        Vk.Space => new Chord(Mods.Win, Vk.S),
+        Vk.Escape when _option => new Chord(Mods.Ctrl | Mods.Shift, Vk.Escape),  // Force Quit -> Task Manager
+        Vk.Escape => Nothing,
+        Vk.Left => new Chord(Mods.None, Vk.Home, KeepShift: true),
+        Vk.Right => new Chord(Mods.None, Vk.End, KeepShift: true),
+        Vk.Up => new Chord(Mods.Ctrl, Vk.Home, KeepShift: true),
+        Vk.Down => new Chord(Mods.Ctrl, Vk.End, KeepShift: true),
+        Vk.Backspace => new Sequence([new Chord(Mods.Shift, Vk.Home), new Chord(Mods.None, Vk.Backspace)]),
+        Vk.OpenBracket => new Chord(Mods.Alt, Vk.Left),
+        Vk.CloseBracket => new Chord(Mods.Alt, Vk.Right),
+        _ => new Chord(Mods.Ctrl, vk, KeepShift: true),
+    };
+
+    private static Action? FnAction(ushort vk) => vk switch
+    {
+        _ when Vk.IsFunctionKey(vk) => new Chord(Mods.None, vk, KeepMods: true),
+        Vk.Backspace => new Chord(Mods.None, Vk.Delete, KeepMods: true),
+        Vk.Up => new Chord(Mods.None, Vk.PageUp, KeepMods: true),
+        Vk.Down => new Chord(Mods.None, Vk.PageDown, KeepMods: true),
+        Vk.Left => new Chord(Mods.None, Vk.Home, KeepMods: true),
+        Vk.Right => new Chord(Mods.None, Vk.End, KeepMods: true),
+        _ => null,
+    };
+
+    private static Action? OptionAction(ushort vk) => vk switch
+    {
+        Vk.Left or Vk.Right or Vk.Up or Vk.Down or Vk.Backspace => new Chord(Mods.Ctrl, vk, KeepShift: true),
+        Vk.Tab or Vk.Space or Vk.Escape => new Chord(Mods.None, vk, KeepShift: true),  // no Alt+Tab, Alt+Space, Alt+Esc
+        _ => FunctionRowAction(vk),
+    };
+
+    private static Action? ControlAction(ushort vk) => vk switch
+    {
+        Vk.Left or Vk.Right => new Chord(Mods.Ctrl | Mods.Win, vk),
+        Vk.Up => new Chord(Mods.Win, Vk.Tab),
+        Vk.Escape => Nothing,  // Ctrl+Esc would open Start
+        _ => FunctionRowAction(vk),
+    };
+
+    private static Action? FunctionRowAction(ushort vk) => (vk - Vk.F1 + 1) switch
+    {
+        _ when !Vk.IsFunctionKey(vk) => null,
+        1 => new Run(Command.BrightnessDown),
+        2 => new Run(Command.BrightnessUp),
+        3 => new Chord(Mods.Win, Vk.Tab),
+        4 => new Chord(Mods.Win, Vk.S),
+        5 => new Chord(Mods.Win, Vk.H),
+        6 => new Run(Command.ToggleDoNotDisturb),
+        7 => new Chord(Mods.None, Vk.MediaPrev, KeepMods: true),
+        8 => new Chord(Mods.None, Vk.MediaPlayPause, KeepMods: true),
+        9 => new Chord(Mods.None, Vk.MediaNext, KeepMods: true),
+        10 => new Chord(Mods.None, Vk.VolumeMute, KeepMods: true),
+        11 => new Chord(Mods.None, Vk.VolumeDown, KeepMods: true),
+        _ => new Chord(Mods.None, Vk.VolumeUp, KeepMods: true),
+    };
+
+    // ---------- output ----------
+
+    private Decision SwitchApp(ushort vk)
+    {
+        _swallowed.Add(vk);
+        var outputs = new List<Output>();
+        if (!_switcherAlt)
+        {
+            _switcherAlt = true;
+            if (!_osDown.Contains(Vk.LAlt))
+            {
+                _osDown.Add(Vk.LAlt);
+                outputs.Add(new KeyOut(Vk.LAlt, true));
+            }
+        }
+        outputs.Add(new KeyOut(Vk.Tab, true));
+        outputs.Add(new KeyOut(Vk.Tab, false));
+        return Decision.Block([.. outputs]);
+    }
+
+    private Decision ResendUnderAlt(ushort vk)
+    {
+        var outputs = new List<Output>();
+        if (!_osDown.Contains(Vk.LAlt))
+        {
+            _osDown.Add(Vk.LAlt);
+            outputs.Add(new KeyOut(Vk.LAlt, true));
+        }
+        _optionAlt = true;
+        _resent.Add(vk);
+        outputs.Add(new KeyOut(vk, true));
+        return Decision.Block([.. outputs]);
+    }
+
+    private Decision Swallow(ushort vk, Action action)
+    {
+        _swallowed.Add(vk);
+        return Decision.Block([.. Emit(action)]);
+    }
+
+    private IEnumerable<Output> Emit(Action action) => action switch
+    {
+        Run run => [new CommandOut(run.Command)],
+        Sequence seq => seq.Chords.SelectMany(EmitChord).ToList(),
+        Chord chord => EmitChord(chord).ToList(),
+        _ => throw new ArgumentOutOfRangeException(nameof(action)),
+    };
+
+    /// <summary>Taps the chord's key with exactly its modifiers, then restores what Windows had down.</summary>
+    private IEnumerable<Output> EmitChord(Chord chord)
+    {
+        var wanted = chord.Mods;
+        if (chord.KeepShift && Held(Mods.Shift)) wanted |= Mods.Shift;
+
+        var released = chord.KeepMods ? [] : _osDown.Where(m => (ClassOf(m) & wanted) == 0).ToList();
+        var pressed = ModOrder.Where(cls => (wanted & cls) != 0 && !Held(cls)).Select(LeftKeyOf).ToList();
+
+        foreach (var m in released) yield return new KeyOut(m, false);
+        foreach (var m in pressed) yield return new KeyOut(m, true);
+        yield return new KeyOut(chord.Key, true);
+        yield return new KeyOut(chord.Key, false);
+        for (var i = pressed.Count - 1; i >= 0; i--) yield return new KeyOut(pressed[i], false);
+        foreach (var m in released) yield return new KeyOut(m, true);
+    }
+
+    private bool Held(Mods cls) => _osDown.Any(m => ClassOf(m) == cls);
+
+    private static Mods ClassOf(ushort vk) => vk switch
+    {
+        Vk.LShift or Vk.RShift => Mods.Shift,
+        Vk.LCtrl or Vk.RCtrl => Mods.Ctrl,
+        Vk.LAlt or Vk.RAlt => Mods.Alt,
+        Vk.LWin or Vk.RWin => Mods.Win,
+        _ => Mods.None,
+    };
+
+    private static ushort LeftKeyOf(Mods cls) => cls switch
+    {
+        Mods.Ctrl => Vk.LCtrl,
+        Mods.Shift => Vk.LShift,
+        Mods.Alt => Vk.LAlt,
+        _ => Vk.LWin,
+    };
+}

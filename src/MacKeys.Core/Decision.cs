@@ -1,0 +1,37 @@
+namespace MacKeys.Core;
+
+/// <summary>Something the host must do on the remapper's behalf.</summary>
+public abstract record Output;
+
+/// <summary>Inject a key press or release.</summary>
+public sealed record KeyOut(ushort Vk, bool Down) : Output
+{
+    public override string ToString() => (Down ? "+" : "-") + MacKeys.Core.Vk.Name(Vk);
+}
+
+/// <summary>A system action that has no key code (brightness, Do Not Disturb).</summary>
+public sealed record CommandOut(Command Command) : Output
+{
+    public override string ToString() => Command.ToString();
+}
+
+public enum Command
+{
+    BrightnessDown,
+    BrightnessUp,
+    ToggleDoNotDisturb,
+}
+
+/// <summary>What to do with one physical key event.</summary>
+public sealed record Decision(bool Suppress, IReadOnlyList<Output> Outputs)
+{
+    public static readonly Decision Pass = new(false, []);
+
+    public static Decision Block(params Output[] outputs) => new(true, outputs);
+
+    /// <summary>"pass", "block", or "block: +LCtrl +C -C -LCtrl".</summary>
+    public override string ToString() =>
+        !Suppress ? "pass"
+        : Outputs.Count == 0 ? "block"
+        : "block: " + string.Join(' ', Outputs);
+}
