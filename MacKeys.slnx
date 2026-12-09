@@ -1,5 +1,6 @@
 <Solution>
   <Folder Name="/src/">
+    <Project Path="src/MacKeys.App/MacKeys.App.csproj" />
     <Project Path="src/MacKeys.Core/MacKeys.Core.csproj" />
     <Project Path="src/MacKeys.Probe/MacKeys.Probe.csproj" />
   </Folder>

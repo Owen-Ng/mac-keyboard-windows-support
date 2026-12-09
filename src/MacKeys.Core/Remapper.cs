@@ -81,6 +81,20 @@ public sealed class Remapper
         return Decision.Pass;
     }
 
+    /// <summary>Forgets all held keys and returns the releases for anything this remapper injected and still holds.</summary>
+    public IReadOnlyList<Output> Reset()
+    {
+        var outputs = new List<Output>();
+        foreach (var vk in _resent) outputs.Add(new KeyOut(vk, false));
+        if (_optionAlt || _switcherAlt) outputs.Add(new KeyOut(Vk.LAlt, false));
+
+        _osDown.Clear();
+        _swallowed.Clear();
+        _resent.Clear();
+        _cmd = _fn = _fnUsed = _option = _optionAlt = _switcherAlt = false;
+        return outputs;
+    }
+
     // ---------- modifier keys ----------
 
     private Decision OnCommand(bool down)

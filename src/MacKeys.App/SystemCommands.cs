@@ -1,0 +1,80 @@
+using System.Management;
+using MacKeys.Core;
+
+namespace MacKeys.App;
+
+/// <summary>Runs actions that have no key code. Slow work runs off the hook thread.</summary>
+internal static class SystemCommands
+{
+    private const int BrightnessStep = 10;
+    private static readonly object BrightnessLock = new();
+
+    public static void Run(Command command)
+    {
+        switch (command)
+        {
+            case Command.BrightnessDown:
+                Task.Run(() => ChangeBrightness(-BrightnessStep));
+                break;
+            case Command.BrightnessUp:
+                Task.Run(() => ChangeBrightness(+BrightnessStep));
+                break;
+            case Command.ToggleDoNotDisturb:
+                // Windows has no public API to toggle Do Not Disturb, so open the notification
+                // centre (Win+N), where its bell button is.
+                KeySender.Send([new(Vk.LWin, true), new(0x4E /* N */, true), new(0x4E, false), new(Vk.LWin, false)]);
+                break;
+        }
+    }
+
+    private static void ChangeBrightness(int delta)
+    {
+        lock (BrightnessLock)
+        {
+            try { ChangeBuiltInBrightness(delta); } catch { /* no built-in display */ }
+            try { ChangeExternalBrightness(delta); } catch { /* monitor without DDC/CI */ }
+        }
+    }
+
+    // Laptop and all-in-one screens.
+    private static void ChangeBuiltInBrightness(int delta)
+    {
+        int current;
+        using (var get = new ManagementObjectSearcher(@"root\WMI", "SELECT CurrentBrightness FROM WmiMonitorBrightness"))
+        {
+            var first = get.Get().Cast<ManagementObject>().FirstOrDefault();
+            if (first is null) return;
+            current = Convert.ToInt32(first["CurrentBrightness"]);
+        }
+        var target = (byte)Math.Clamp(current + delta, 0, 100);
+        using var set = new ManagementObjectSearcher(@"root\WMI", "SELECT * FROM WmiMonitorBrightnessMethods");
+        foreach (ManagementObject m in set.Get())
+            m.InvokeMethod("WmiSetBrightness", [(uint)1, target]);
+    }
+
+    // External monitors that support DDC/CI.
+    private static void ChangeExternalBrightness(int delta)
+    {
+        Native.EnumDisplayMonitors(0, 0, (hMonitor, _, _, _) =>
+        {
+            if (!Native.GetNumberOfPhysicalMonitorsFromHMONITOR(hMonitor, out var count) || count == 0) return true;
+            var monitors = new Native.PHYSICAL_MONITOR[count];
+            if (!Native.GetPhysicalMonitorsFromHMONITOR(hMonitor, count, monitors)) return true;
+            try
+            {
+                foreach (var m in monitors)
+                {
+                    if (!Native.GetMonitorBrightness(m.hPhysicalMonitor, out var min, out var cur, out var max)) continue;
+                    var step = (int)(max - min) * Math.Abs(delta) / 100 * Math.Sign(delta);
+                    var target = (uint)Math.Clamp((int)cur + step, (int)min, (int)max);
+                    Native.SetMonitorBrightness(m.hPhysicalMonitor, target);
+                }
+            }
+            finally
+            {
+                Native.DestroyPhysicalMonitors(count, monitors);
+            }
+            return true;
+        }, 0);
+    }
+}

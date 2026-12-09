@@ -1,0 +1,125 @@
+using System.Drawing.Drawing2D;
+using System.Drawing.Text;
+using System.Security.Principal;
+using MacKeys.Core;
+using Microsoft.Win32;
+
+namespace MacKeys.App;
+
+/// <summary>Tray icon and menu; owns the hook and the remapper.</summary>
+internal sealed class TrayApp : ApplicationContext
+{
+    private static readonly string SettingsPath = Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "MacKeys", "settings.json");
+
+    private readonly Remapper _remapper = new();
+    private readonly Settings _settings = Settings.Load(SettingsPath);
+    private readonly bool _isAdmin = new WindowsPrincipal(WindowsIdentity.GetCurrent()).IsInRole(WindowsBuiltInRole.Administrator);
+    private readonly KeyboardHook _hook;
+    private readonly NotifyIcon _tray;
+    private readonly ToolStripMenuItem _enabledItem;
+    private readonly ToolStripMenuItem _startupItem;
+    private readonly Icon _onIcon = DrawIcon(Color.White);
+    private readonly Icon _offIcon = DrawIcon(Color.Gray);
+
+    public TrayApp()
+    {
+        _enabledItem = new ToolStripMenuItem("Enabled", null, (_, _) => SetEnabled(!_settings.Enabled));
+        _startupItem = new ToolStripMenuItem("Start at login", null, (_, _) => ToggleStartup());
+
+        var menu = new ContextMenuStrip();
+        menu.Items.Add(_enabledItem);
+        menu.Items.Add(_startupItem);
+        menu.Items.Add(new ToolStripSeparator());
+        menu.Items.Add("Quit", null, (_, _) => ExitThread());
+        menu.Opening += (_, _) => _startupItem.Checked = StartupTaskManager.IsInstalled();
+
+        _tray = new NotifyIcon { ContextMenuStrip = menu, Visible = true };
+        _tray.MouseClick += (_, e) => { if (e.Button == MouseButtons.Left) SetEnabled(!_settings.Enabled); };
+
+        _hook = new KeyboardHook(OnKey);
+
+        // Locking the PC can swallow key releases; start clean afterwards so no modifier stays "held".
+        SystemEvents.SessionSwitch += OnSessionSwitch;
+
+        UpdateTray();
+    }
+
+    private bool OnKey(ushort vk, bool down)
+    {
+        if (!_settings.Enabled) return false;
+
+        var decision = _remapper.Process(vk, down);
+        Perform(decision.Outputs);
+        return decision.Suppress;
+    }
+
+    private static void Perform(IReadOnlyList<Output> outputs)
+    {
+        if (outputs.Count == 0) return;
+        KeySender.Send(outputs.OfType<KeyOut>());
+        foreach (var c in outputs.OfType<CommandOut>()) SystemCommands.Run(c.Command);
+    }
+
+    private void SetEnabled(bool enabled)
+    {
+        Perform(_remapper.Reset());
+        _settings.Enabled = enabled;
+        _settings.Save(SettingsPath);
+        UpdateTray();
+    }
+
+    private void ToggleStartup()
+    {
+        var ok = StartupTaskManager.IsInstalled()
+            ? StartupTaskManager.Uninstall()
+            : StartupTaskManager.Install(Environment.ProcessPath!);
+        if (!ok)
+            _tray.ShowBalloonTip(4000, "Mac Keys", "Start at login was not changed (admin permission is needed).", ToolTipIcon.Warning);
+    }
+
+    private void OnSessionSwitch(object? sender, SessionSwitchEventArgs e) => Perform(_remapper.Reset());
+
+    private void UpdateTray()
+    {
+        _enabledItem.Checked = _settings.Enabled;
+        _tray.Icon = _settings.Enabled ? _onIcon : _offIcon;
+        var state = _settings.Enabled ? "on" : "off";
+        // Without admin rights Windows blocks injected keys in admin windows such as Task Manager.
+        _tray.Text = _isAdmin ? $"Mac Keys: {state}" : $"Mac Keys: {state} (not in admin windows)";
+    }
+
+    protected override void ExitThreadCore()
+    {
+        Perform(_remapper.Reset());
+        SystemEvents.SessionSwitch -= OnSessionSwitch;
+        _hook.Dispose();
+        _tray.Visible = false;
+        _tray.Dispose();
+        base.ExitThreadCore();
+    }
+
+    /// <summary>A ⌘ glyph on a dark rounded square.</summary>
+    private static Icon DrawIcon(Color glyph)
+    {
+        using var bmp = new Bitmap(32, 32);
+        using (var g = Graphics.FromImage(bmp))
+        {
+            g.SmoothingMode = SmoothingMode.AntiAlias;
+            g.TextRenderingHint = TextRenderingHint.AntiAliasGridFit;
+            using var bg = new SolidBrush(Color.FromArgb(40, 40, 40));
+            using var path = new GraphicsPath();
+            path.AddArc(0, 0, 12, 12, 180, 90);
+            path.AddArc(19, 0, 12, 12, 270, 90);
+            path.AddArc(19, 19, 12, 12, 0, 90);
+            path.AddArc(0, 19, 12, 12, 90, 90);
+            path.CloseFigure();
+            g.FillPath(bg, path);
+            using var font = new Font("Segoe UI Symbol", 17, FontStyle.Regular, GraphicsUnit.Pixel);
+            using var fg = new SolidBrush(glyph);
+            using var center = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center };
+            g.DrawString("⌘", font, fg, new RectangleF(0, 1, 32, 32), center);
+        }
+        return Icon.FromHandle(bmp.GetHicon());
+    }
+}
