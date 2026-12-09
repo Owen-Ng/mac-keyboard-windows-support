@@ -1,0 +1,224 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Use a Mac Keyboard on Windows Like on a Mac (Free) | Mac Keys</title>
+<meta name="description" content="Make your Apple Magic Keyboard work on Windows like on a Mac: Command + C copies, Command + Tab switches apps, fn and F-keys work. Free app for Windows 10 and 11.">
+<link rel="canonical" href="https://owen-ng.github.io/mac-keyboard-windows-support/">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Use a Mac keyboard on Windows like on a Mac">
+<meta property="og:description" content="Command + C copies, Command + Tab switches apps, F-keys change volume. A free app that makes Windows understand your Apple keyboard.">
+<meta property="og:url" content="https://owen-ng.github.io/mac-keyboard-windows-support/">
+<meta name="twitter:card" content="summary">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible+Next:wght@400;600;800&display=swap" rel="stylesheet">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "SoftwareApplication",
+  "name": "Mac Keys",
+  "description": "Makes an Apple Magic Keyboard or any Mac keyboard work on Windows like on a Mac: Command shortcuts, Command + Tab, fn key and F-key media keys.",
+  "operatingSystem": "Windows 10, Windows 11",
+  "applicationCategory": "UtilitiesApplication",
+  "softwareVersion": "1.0.0",
+  "downloadUrl": "https://github.com/Owen-Ng/mac-keyboard-windows-support/releases/latest/download/MacKeys.exe",
+  "url": "https://owen-ng.github.io/mac-keyboard-windows-support/",
+  "license": "https://opensource.org/licenses/MIT",
+  "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
+  "author": { "@type": "Person", "name": "Owen-Ng", "url": "https://github.com/Owen-Ng" }
+}
+</script>
+<style>
+  :root {
+    --aluminium: #DCDDDF;
+    --keycap: #FDFDFC;
+    --keycap-edge: #C4C6C9;
+    --graphite: #2C2D30;
+    --muted: #5A5C61;
+    --accent: #0067C0;
+    --accent-dark: #004E93;
+    --measure: 66ch;
+  }
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
+  body {
+    margin: 0;
+    background: var(--aluminium);
+    color: var(--graphite);
+    font: 400 1.125rem/1.6 "Atkinson Hyperlegible Next", "Segoe UI", system-ui, sans-serif;
+  }
+  main { max-width: calc(var(--measure) + 3rem); margin: 0 auto; padding: 0 1.5rem 4rem; }
+  a { color: var(--accent); text-underline-offset: 0.15em; }
+  a:hover { color: var(--accent-dark); }
+  :focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; border-radius: 4px; }
+
+  /* Hero: the keycaps are the one bold element on the page. */
+  .hero { padding: 4.5rem 0 3rem; }
+  .keys { display: flex; align-items: center; gap: 0.9rem; margin: 0 0 2.25rem; flex-wrap: wrap; }
+  .cap {
+    display: inline-grid; place-items: center;
+    min-width: 5.25rem; height: 5.25rem; padding: 0 1rem;
+    background: var(--keycap);
+    border-radius: 0.9rem;
+    box-shadow: 0 0.35rem 0 var(--keycap-edge), 0 0.5rem 1.25rem rgba(44, 45, 48, 0.12);
+    font-size: 2.1rem; font-weight: 600; line-height: 1;
+    transform: translateY(0);
+  }
+  .cap small { display: block; font-size: 0.8rem; font-weight: 400; color: var(--muted); margin-top: 0.35rem; }
+  .plus { font-size: 1.75rem; color: var(--muted); }
+  .result { font-size: 1.35rem; font-weight: 600; color: var(--accent); opacity: 1; }
+  @media (prefers-reduced-motion: no-preference) {
+    .cap.press { animation: press 1.6s ease-in-out 0.4s 1 both; }
+    .cap.press + .plus + .cap.press { animation-delay: 0.6s; }
+    .result { animation: appear 0.3s ease-out 1.15s 1 both; }
+    @keyframes press {
+      0%, 30% { transform: translateY(0); box-shadow: 0 0.35rem 0 var(--keycap-edge), 0 0.5rem 1.25rem rgba(44,45,48,.12); }
+      38%, 62% { transform: translateY(0.3rem); box-shadow: 0 0.05rem 0 var(--keycap-edge), 0 0.15rem 0.4rem rgba(44,45,48,.12); }
+      70%, 100% { transform: translateY(0); box-shadow: 0 0.35rem 0 var(--keycap-edge), 0 0.5rem 1.25rem rgba(44,45,48,.12); }
+    }
+    @keyframes appear { from { opacity: 0; transform: translateX(-0.4rem); } to { opacity: 1; transform: none; } }
+  }
+
+  h1 { font-size: clamp(2.2rem, 5.5vw, 3.4rem); line-height: 1.08; font-weight: 800; letter-spacing: -0.02em; margin: 0 0 1.25rem; max-width: 18ch; }
+  .lede { font-size: 1.3rem; max-width: var(--measure); margin: 0 0 2rem; }
+  .download {
+    display: inline-block;
+    background: var(--accent); color: #fff;
+    font-weight: 600; font-size: 1.25rem; text-decoration: none;
+    padding: 1rem 1.75rem; border-radius: 0.6rem;
+  }
+  .download:hover { background: var(--accent-dark); color: #fff; }
+  .fine { color: var(--muted); font-size: 1rem; margin: 0.75rem 0 0; }
+
+  section { padding-top: 3rem; }
+  h2 { font-size: 1.75rem; line-height: 1.2; font-weight: 800; margin: 0 0 1.25rem; }
+  p, li { max-width: var(--measure); }
+
+  /* Install steps: a real sequence, so they are numbered. */
+  ol.steps { list-style: none; counter-reset: step; padding: 0; margin: 0; }
+  ol.steps > li {
+    counter-increment: step;
+    display: grid; grid-template-columns: 3rem 1fr; gap: 0 1rem;
+    padding: 1.25rem 0; border-top: 1px solid var(--keycap-edge);
+  }
+  ol.steps > li::before {
+    content: counter(step);
+    width: 2.6rem; height: 2.6rem; display: grid; place-items: center;
+    background: var(--keycap); border-radius: 0.5rem;
+    box-shadow: 0 0.2rem 0 var(--keycap-edge);
+    font-weight: 800; font-size: 1.2rem;
+  }
+  ol.steps strong { display: block; font-size: 1.2rem; }
+  ol.steps p { margin: 0.3rem 0 0; }
+  .note { color: var(--muted); font-size: 1rem; }
+  .done { font-size: 1.25rem; font-weight: 600; margin: 1.5rem 0 0; }
+
+  kbd {
+    font: inherit; font-weight: 600; font-size: 0.95em;
+    background: var(--keycap); border-radius: 0.35rem;
+    padding: 0.05rem 0.45rem; box-shadow: 0 0.12rem 0 var(--keycap-edge);
+    white-space: nowrap;
+  }
+
+  table { border-collapse: collapse; width: 100%; max-width: var(--measure); }
+  th, td { text-align: left; padding: 0.65rem 0.5rem 0.65rem 0; border-top: 1px solid var(--keycap-edge); vertical-align: top; }
+  th { font-weight: 600; font-size: 1rem; color: var(--muted); border-top: 0; }
+  td:first-child { white-space: nowrap; padding-right: 1.25rem; }
+
+  details { border-top: 1px solid var(--keycap-edge); max-width: var(--measure); }
+  details:last-of-type { border-bottom: 1px solid var(--keycap-edge); }
+  summary { cursor: pointer; font-weight: 600; font-size: 1.15rem; padding: 1rem 0; list-style-position: outside; }
+  details p { margin: 0 0 1rem; }
+
+  footer { max-width: calc(var(--measure) + 3rem); margin: 0 auto; padding: 2rem 1.5rem 3rem; color: var(--muted); font-size: 1rem; }
+
+  @media (max-width: 30rem) {
+    .cap { min-width: 4.25rem; height: 4.25rem; font-size: 1.7rem; }
+    td:first-child { white-space: normal; }
+  }
+</style>
+</head>
+<body>
+<main>
+  <header class="hero">
+    <div class="keys" aria-hidden="true">
+      <span class="cap press">⌘<small>command</small></span>
+      <span class="plus">+</span>
+      <span class="cap press">C</span>
+      <span class="result">Copied.</span>
+    </div>
+    <h1>Use your Mac keyboard on Windows like on a Mac</h1>
+    <p class="lede">On Windows, an Apple keyboard does the wrong thing: ⌘ + C doesn't copy, ⌘ + Tab doesn't switch apps and the fn key does nothing. Mac Keys is a free little app that fixes all of it.</p>
+    <a class="download" href="https://github.com/Owen-Ng/mac-keyboard-windows-support/releases/latest/download/MacKeys.exe">Download Mac Keys for Windows</a>
+    <p class="fine">Free. For Windows 10 and 11. One 52 MB file, nothing else to install.</p>
+  </header>
+
+  <section id="install" aria-labelledby="install-title">
+    <h2 id="install-title">Install it in 4 steps</h2>
+    <ol class="steps">
+      <li><div><strong>Download it</strong><p>Click the blue <a href="https://github.com/Owen-Ng/mac-keyboard-windows-support/releases/latest/download/MacKeys.exe">Download</a> button. If your browser says the file "isn't commonly downloaded", click the three dots next to it, then <b>Keep</b>, then <b>Keep anyway</b>.</p></div></li>
+      <li><div><strong>Open it</strong><p>Open your <b>Downloads</b> folder and double-click <b>MacKeys.exe</b>.</p></div></li>
+      <li><div><strong>Say yes to Windows</strong><p>If a blue box says "Windows protected your PC", click <b>More info</b>, then <b>Run anyway</b>.</p><p class="note">Windows shows this for new apps without a paid certificate. Mac Keys never goes on the internet and collects nothing, and all its code is public.</p></div></li>
+      <li><div><strong>Make it start by itself</strong><p>A small ⌘ icon appears next to the clock (if you don't see it, click the little ^ arrow there). Right-click it, click <b>Start with Windows</b>, then click <b>Yes</b>.</p></div></li>
+    </ol>
+    <p class="done">That's it. Your keyboard now works like a Mac, every time your computer starts.</p>
+    <p>To turn it off for a moment, click the ⌘ icon once. Grey means off.</p>
+  </section>
+
+  <section id="keys" aria-labelledby="keys-title">
+    <h2 id="keys-title">What your keys do</h2>
+    <table>
+      <thead><tr><th scope="col">Press</th><th scope="col">What happens, same as on a Mac</th></tr></thead>
+      <tbody>
+        <tr><td><kbd>⌘</kbd> <kbd>C</kbd> <kbd>V</kbd> <kbd>X</kbd></td><td>Copy, paste, cut</td></tr>
+        <tr><td><kbd>⌘</kbd> <kbd>Z</kbd></td><td>Undo (add <kbd>⇧</kbd> to redo)</td></tr>
+        <tr><td><kbd>⌘</kbd> <kbd>Tab</kbd></td><td>Switch between apps</td></tr>
+        <tr><td><kbd>⌘</kbd> <kbd>Space</kbd></td><td>Open search, press again to close it</td></tr>
+        <tr><td><kbd>⌘</kbd> <kbd>Q</kbd> / <kbd>W</kbd></td><td>Quit the app / close the tab</td></tr>
+        <tr><td><kbd>⌘</kbd> <kbd>←</kbd> <kbd>→</kbd></td><td>Start or end of the line</td></tr>
+        <tr><td><kbd>⌥</kbd> <kbd>←</kbd> <kbd>→</kbd></td><td>Jump one word</td></tr>
+        <tr><td><kbd>⌘</kbd> + click</td><td>Open a link in a new tab, select several files</td></tr>
+        <tr><td><kbd>⌃</kbd> + click</td><td>Right-click</td></tr>
+        <tr><td><kbd>⌘</kbd> <kbd>⇧</kbd> <kbd>4</kbd></td><td>Screenshot of an area (<kbd>3</kbd> for the whole screen)</td></tr>
+        <tr><td><kbd>F1</kbd> to <kbd>F12</kbd></td><td>Brightness, music and volume, like the icons on the keys</td></tr>
+        <tr><td>Right <kbd>⌘</kbd></td><td>Works as fn: tap it to switch language, hold it with F1 to F12 for the real F-keys</td></tr>
+      </tbody>
+    </table>
+    <p class="note">See <a href="https://github.com/Owen-Ng/mac-keyboard-windows-support#what-your-keys-do">the full list of shortcuts</a>.</p>
+  </section>
+
+  <section id="questions" aria-labelledby="questions-title">
+    <h2 id="questions-title">Common questions</h2>
+    <details>
+      <summary>Why doesn't Command + C copy on Windows with my Magic Keyboard?</summary>
+      <p>Windows sees the ⌘ Command key as the Windows key, so ⌘ + C is "Windows key + C". Mac Keys turns ⌘ + C into Ctrl + C, which is copy on Windows, and does the same for every other ⌘ shortcut.</p>
+    </details>
+    <details>
+      <summary>Why doesn't the fn key work on Windows?</summary>
+      <p>The Magic Keyboard's fn key sends nothing to Windows over Bluetooth, so no app can read it. Mac Keys uses the right ⌘ key as fn instead: tap it to switch language, or hold it with F1 to F12 to get the real F-keys.</p>
+    </details>
+    <details>
+      <summary>How do I switch keyboard language like on a Mac?</summary>
+      <p>Tap the right ⌘ key. First add a second language in Settings, then Time &amp; language, then Language &amp; region.</p>
+    </details>
+    <details>
+      <summary>Does it work with other Apple keyboards or Boot Camp?</summary>
+      <p>It was tested with an Apple Magic Keyboard over Bluetooth on Windows 11. Other Apple keyboards and USB use the same keys and should work. If yours doesn't, <a href="https://github.com/Owen-Ng/mac-keyboard-windows-support/issues">tell us on GitHub</a>.</p>
+    </details>
+    <details>
+      <summary>Is it safe?</summary>
+      <p>Yes. It runs only on your computer, never connects to the internet and saves just two small settings. All of its code is public on GitHub.</p>
+    </details>
+    <details>
+      <summary>How do I remove it?</summary>
+      <p>Right-click the ⌘ icon and click Start with Windows to untick it, then click Quit. Then delete the folder %LOCALAPPDATA%\Programs\MacKeys.</p>
+    </details>
+  </section>
+</main>
+<footer>
+  <p>Mac Keys is free and open source (MIT license). <a href="https://github.com/Owen-Ng/mac-keyboard-windows-support">See the code on GitHub</a> or <a href="https://github.com/Owen-Ng/mac-keyboard-windows-support/issues">report a problem</a>.</p>
+</footer>
+</body>
+</html>
