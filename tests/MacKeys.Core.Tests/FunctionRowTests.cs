@@ -9,7 +9,7 @@ public class FunctionRowTests : RemapperTestBase
     [InlineData(1, "block: BrightnessDown")]
     [InlineData(2, "block: BrightnessUp")]
     [InlineData(3, "block: +LWin +Tab -Tab -LWin")]
-    [InlineData(4, "block: +LWin +S -S -LWin")]
+    [InlineData(4, "block: ToggleSearch")]
     [InlineData(5, "block: +LWin +H -H -LWin")]
     [InlineData(6, "block: ToggleDoNotDisturb")]
     [InlineData(7, "block: +MediaPrev -MediaPrev")]

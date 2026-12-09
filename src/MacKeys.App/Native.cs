@@ -71,6 +71,12 @@ internal static unsafe class Native
     [DllImport("user32.dll")]
     public static extern uint MapVirtualKeyW(uint code, uint mapType);
 
+    [DllImport("user32.dll")]
+    public static extern nint GetForegroundWindow();
+
+    [DllImport("user32.dll")]
+    public static extern uint GetWindowThreadProcessId(nint hwnd, out uint processId);
+
     [DllImport("kernel32.dll", CharSet = CharSet.Unicode)]
     public static extern nint GetModuleHandleW(string? name);
 

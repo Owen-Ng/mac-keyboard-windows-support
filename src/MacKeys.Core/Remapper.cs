@@ -146,7 +146,7 @@ public sealed class Remapper
     {
         Vk.Q => new Chord(Mods.Alt, Vk.F4),
         Vk.Z when Held(Mods.Shift) => new Chord(Mods.Ctrl, Vk.Y),
-        Vk.Space => new Chord(Mods.Win, Vk.S),
+        Vk.Space => new Run(Command.ToggleSearch),
         Vk.Escape when _option => new Chord(Mods.Ctrl | Mods.Shift, Vk.Escape),  // Force Quit -> Task Manager
         Vk.Escape => Nothing,
         Vk.Left => new Chord(Mods.None, Vk.Home, KeepShift: true),
@@ -191,7 +191,7 @@ public sealed class Remapper
         1 => new Run(Command.BrightnessDown),
         2 => new Run(Command.BrightnessUp),
         3 => new Chord(Mods.Win, Vk.Tab),
-        4 => new Chord(Mods.Win, Vk.S),
+        4 => new Run(Command.ToggleSearch),
         5 => new Chord(Mods.Win, Vk.H),
         6 => new Run(Command.ToggleDoNotDisturb),
         7 => new Chord(Mods.None, Vk.MediaPrev, KeepMods: true),

@@ -19,11 +19,38 @@ internal static class SystemCommands
             case Command.BrightnessUp:
                 Task.Run(() => ChangeBrightness(+BrightnessStep));
                 break;
+            case Command.ToggleSearch:
+                ToggleSearch();
+                break;
             case Command.ToggleDoNotDisturb:
                 // Windows has no public API to toggle Do Not Disturb, so open the notification
                 // centre (Win+N), where its bell button is.
                 KeySender.Send([new(Vk.LWin, true), new(0x4E /* N */, true), new(0x4E, false), new(Vk.LWin, false)]);
                 break;
+        }
+    }
+
+    // Win+S opens Search but pressing it again leaves Search open; Esc closes it.
+    private static void ToggleSearch()
+    {
+        if (IsSearchInFront())
+            KeySender.Send([new(Vk.Escape, true), new(Vk.Escape, false)]);
+        else
+            KeySender.Send([new(Vk.LWin, true), new(Vk.S, true), new(Vk.S, false), new(Vk.LWin, false)]);
+    }
+
+    private static bool IsSearchInFront()
+    {
+        Native.GetWindowThreadProcessId(Native.GetForegroundWindow(), out var pid);
+        try
+        {
+            using var p = System.Diagnostics.Process.GetProcessById((int)pid);
+            // SearchHost on Windows 11, SearchApp on Windows 10.
+            return p.ProcessName is "SearchHost" or "SearchApp";
+        }
+        catch (ArgumentException)
+        {
+            return false;  // the process exited
         }
     }
 

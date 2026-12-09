@@ -20,6 +20,8 @@ public enum Command
     BrightnessDown,
     BrightnessUp,
     ToggleDoNotDisturb,
+    /// <summary>Open Windows Search, or close it if it is already open (like Spotlight).</summary>
+    ToggleSearch,
 }
 
 /// <summary>What to do with one physical key event.</summary>

@@ -9,7 +9,7 @@ public class BlockedWindowsShortcutTests : RemapperTestBase
     public void Option_F4_runs_the_Spotlight_icon_action_not_Alt_F4()
     {
         Down(Vk.LAlt);
-        Assert.Equal("block: +LWin +S -S -LWin", Down(Vk.F4));
+        Assert.Equal("block: ToggleSearch", Down(Vk.F4));
     }
 
     [Fact]

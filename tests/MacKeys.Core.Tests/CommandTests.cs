@@ -73,10 +73,10 @@ public class CommandTests : RemapperTestBase
     }
 
     [Fact]
-    public void Cmd_Space_opens_Windows_Search()
+    public void Cmd_Space_toggles_Windows_Search()
     {
         Down(Vk.LWin);
-        Assert.Equal("block: +LWin +S -S -LWin", Down(Vk.Space));
+        Assert.Equal("block: ToggleSearch", Down(Vk.Space));
     }
 
     [Fact]
