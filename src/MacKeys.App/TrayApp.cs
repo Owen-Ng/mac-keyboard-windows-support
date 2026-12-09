@@ -39,7 +39,7 @@ internal sealed class TrayApp : ApplicationContext
         _tray.MouseClick += (_, e) => { if (e.Button == MouseButtons.Left) SetEnabled(!_settings.Enabled); };
 
         _hook = new KeyboardHook(OnKey);
-        _mouseHook = new MouseHook(OnMouseButton);
+        _mouseHook = new MouseHook(OnMouseButton, OnMouseMove, OnWheel);
 
         // Locking the PC can swallow key releases; start clean afterwards so no modifier stays "held".
         SystemEvents.SessionSwitch += OnSessionSwitch;
@@ -63,6 +63,23 @@ internal sealed class TrayApp : ApplicationContext
 
         var decision = _remapper.ProcessMouse(button, down);
         if (DebugLog.Enabled && decision.Suppress) DebugLog.Write($"{(down ? "down" : "up  ")} {button}Button -> {decision}");
+        Perform(decision.Outputs);
+        return decision.Suppress;
+    }
+
+    private void OnMouseMove()
+    {
+        if (!_settings.Enabled) return;
+        var decision = _remapper.ProcessMouseMove();
+        if (DebugLog.Enabled && decision.Outputs.Count > 0) DebugLog.Write($"move       -> {decision}");
+        Perform(decision.Outputs);
+    }
+
+    private bool OnWheel(int delta, bool horizontal)
+    {
+        if (!_settings.Enabled) return false;
+        var decision = _remapper.ProcessWheel(delta, horizontal);
+        if (DebugLog.Enabled && decision.Suppress) DebugLog.Write($"wheel {delta,5} -> {decision}");
         Perform(decision.Outputs);
         return decision.Suppress;
     }

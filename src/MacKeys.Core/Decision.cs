@@ -17,6 +17,12 @@ public sealed record MouseOut(MouseButton Button, bool Down) : Output
     public override string ToString() => (Down ? "+" : "-") + Button + "Button";
 }
 
+/// <summary>Inject a scroll-wheel turn (120 = one notch; positive is up or right).</summary>
+public sealed record WheelOut(int Delta, bool Horizontal) : Output
+{
+    public override string ToString() => (Horizontal ? "HWheel" : "Wheel") + $"({Delta})";
+}
+
 /// <summary>A system action that has no key code (brightness, Do Not Disturb).</summary>
 public sealed record CommandOut(Command Command) : Output
 {
@@ -46,9 +52,7 @@ public sealed record Decision(bool Suppress, IReadOnlyList<Output> Outputs)
 
     public static Decision Block(params Output[] outputs) => new(true, outputs);
 
-    /// <summary>"pass", "block", or "block: +LCtrl +C -C -LCtrl".</summary>
+    /// <summary>"pass", "block", "block: +LCtrl +C -C -LCtrl", or "pass: +LCtrl" (let the event through, then inject).</summary>
     public override string ToString() =>
-        !Suppress ? "pass"
-        : Outputs.Count == 0 ? "block"
-        : "block: " + string.Join(' ', Outputs);
+        (Suppress ? "block" : "pass") + (Outputs.Count == 0 ? "" : ": " + string.Join(' ', Outputs));
 }

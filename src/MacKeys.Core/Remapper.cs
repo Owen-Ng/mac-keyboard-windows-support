@@ -49,6 +49,7 @@ public sealed class Remapper
     private bool _option;
     private bool _optionAlt;    // we injected Alt for Option + unmapped key
     private bool _switcherAlt;  // we injected Alt for Cmd + Tab
+    private bool _hoverCtrl;    // we hold Ctrl while Command is down and the mouse moves (link hover)
 
     public Decision Process(ushort vk, bool down)
     {
@@ -67,10 +68,23 @@ public sealed class Remapper
         if (ClassOf(vk) != Mods.None)
         {
             if (_ctrlLifted.Contains(vk)) return Decision.Block();  // key repeat during Control + click
+            if (vk == Vk.LCtrl && _hoverCtrl)
+            {
+                _hoverCtrl = false;  // Windows already has LCtrl down: the real key takes it over
+                return Decision.Block();
+            }
             if (!_osDown.Contains(vk)) _osDown.Add(vk);
             return Decision.Pass;
         }
 
+        // Shortcuts work as if no Ctrl were held for hovering.
+        var lifted = DropHoverCtrl();
+        var decision = ProcessKey(vk);
+        return lifted.Count == 0 ? decision : new Decision(decision.Suppress, [.. lifted, .. decision.Outputs]);
+    }
+
+    private Decision ProcessKey(ushort vk)
+    {
         if (_fn) _fnUsed = true;
 
         if (_cmd && vk == Vk.Tab) return SwitchApp(vk);
@@ -111,7 +125,13 @@ public sealed class Remapper
             return Decision.Block([.. released]);
         }
 
-        if (button != MouseButton.Left) return Decision.Pass;
+        if (button != MouseButton.Left)
+        {
+            if (!_hoverCtrl) return Decision.Pass;
+            var lifted = DropHoverCtrl();
+            _heldButtons[button] = button;
+            return Decision.Block([.. lifted, new MouseOut(button, true)]);
+        }
         if (!_cmd && CtrlPressed) return RightClick();
         if (!_cmd) return Decision.Pass;
 
@@ -143,12 +163,36 @@ public sealed class Remapper
         return Decision.Block([.. outputs]);
     }
 
+    /// <summary>Feed pointer moves; never blocks them.</summary>
+    public Decision ProcessMouseMove()
+    {
+        if (!_cmd || _hoverCtrl || _switcherAlt || _heldButtons.Count > 0 || Held(Mods.Ctrl)) return Decision.Pass;
+        _hoverCtrl = true;
+        _osDown.Add(Vk.LCtrl);
+        return new Decision(false, [new KeyOut(Vk.LCtrl, true)]);
+    }
+
+    /// <summary>Feed scroll-wheel turns. Ctrl + wheel zooms on Windows, so the hover Ctrl is let go first.</summary>
+    public Decision ProcessWheel(int delta, bool horizontal)
+    {
+        if (!_hoverCtrl) return Decision.Pass;
+        return Decision.Block([.. DropHoverCtrl(), new WheelOut(delta, horizontal)]);
+    }
+
+    private List<Output> DropHoverCtrl()
+    {
+        if (!_hoverCtrl) return [];
+        _hoverCtrl = false;
+        _osDown.Remove(Vk.LCtrl);
+        return [new KeyOut(Vk.LCtrl, false)];
+    }
+
     /// <summary>Forgets all held keys and returns the releases for anything this remapper injected and still holds.</summary>
     public IReadOnlyList<Output> Reset()
     {
         var outputs = new List<Output>();
         foreach (var sent in _heldButtons.Values) outputs.Add(new MouseOut(sent, false));
-        if (_clickCtrl) outputs.Add(new KeyOut(Vk.LCtrl, false));
+        if (_clickCtrl || _hoverCtrl) outputs.Add(new KeyOut(Vk.LCtrl, false));
         foreach (var vk in _resent) outputs.Add(new KeyOut(vk, false));
         if (_optionAlt || _switcherAlt) outputs.Add(new KeyOut(Vk.LAlt, false));
 
@@ -157,7 +201,7 @@ public sealed class Remapper
         _resent.Clear();
         _heldButtons.Clear();
         _ctrlLifted.Clear();
-        _clickCtrl = false;
+        _clickCtrl = _hoverCtrl = false;
         _cmd = _fn = _fnUsed = _option = _optionAlt = _switcherAlt = false;
         return outputs;
     }
@@ -167,9 +211,14 @@ public sealed class Remapper
     private Decision OnCommand(bool down)
     {
         _cmd = down;
-        if (down || !_switcherAlt) return Decision.Block();
-        _switcherAlt = false;
-        return Decision.Block([.. ReleaseInjectedAlt()]);
+        if (down) return Decision.Block();
+        var outputs = DropHoverCtrl();
+        if (_switcherAlt)
+        {
+            _switcherAlt = false;
+            outputs.AddRange(ReleaseInjectedAlt());
+        }
+        return Decision.Block([.. outputs]);
     }
 
     private Decision OnFn(bool down)
@@ -350,7 +399,7 @@ public sealed class Remapper
     private bool Held(Mods cls) => _osDown.Any(m => ClassOf(m) == cls);
 
     // Control held on the keyboard, not the Ctrl we inject for Command + click.
-    private bool CtrlPressed => Held(Mods.Ctrl) && !_clickCtrl;
+    private bool CtrlPressed => Held(Mods.Ctrl) && !_clickCtrl && !_hoverCtrl;
 
     private static Mods ClassOf(ushort vk) => vk switch
     {

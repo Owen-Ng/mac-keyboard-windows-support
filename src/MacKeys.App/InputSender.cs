@@ -10,7 +10,7 @@ internal static unsafe class InputSender
 
     public static void Send(IEnumerable<Output> outputs)
     {
-        var list = outputs.Where(o => o is KeyOut or MouseOut).ToList();
+        var list = outputs.Where(o => o is KeyOut or MouseOut or WheelOut).ToList();
         if (list.Count == 0) return;
 
         var inputs = stackalloc Native.INPUT[list.Count];
@@ -19,6 +19,7 @@ internal static unsafe class InputSender
             {
                 KeyOut k => Key(k.Vk, k.Down),
                 MouseOut m => Mouse(m.Button, m.Down),
+                WheelOut w => Wheel(w.Delta, w.Horizontal),
                 _ => throw new InvalidOperationException(),
             };
 
@@ -59,6 +60,17 @@ internal static unsafe class InputSender
                 (MouseButton.Middle, true) => Native.MOUSEEVENTF_MIDDLEDOWN,
                 _ => Native.MOUSEEVENTF_MIDDLEUP,
             },
+            dwExtraInfo = Signature,
+        },
+    };
+
+    private static Native.INPUT Wheel(int delta, bool horizontal) => new()
+    {
+        type = Native.INPUT_MOUSE,
+        mi = new Native.MOUSEINPUT
+        {
+            mouseData = unchecked((uint)delta),
+            dwFlags = horizontal ? Native.MOUSEEVENTF_HWHEEL : Native.MOUSEEVENTF_WHEEL,
             dwExtraInfo = Signature,
         },
     };

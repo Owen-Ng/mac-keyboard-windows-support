@@ -5,21 +5,28 @@ using MacKeys.Core;
 namespace MacKeys.App;
 
 /// <summary>
-/// Global low-level mouse hook for button presses (needed for Command + click).
-/// Pointer moves and injected events pass straight through.
+/// Global low-level mouse hook: buttons (Command + click, Control + click), pointer moves (Command + hover
+/// over links) and the scroll wheel. Injected events pass straight through.
 /// </summary>
 internal sealed unsafe class MouseHook : IDisposable
 {
     /// <summary>Returns true to block the event.</summary>
     public delegate bool ButtonHandler(MouseButton button, bool down);
 
+    /// <summary>Returns true to block the event.</summary>
+    public delegate bool WheelHandler(int delta, bool horizontal);
+
     private readonly ButtonHandler _handler;
+    private readonly Action _onMove;
+    private readonly WheelHandler _onWheel;
     private readonly Native.HookProc _proc;  // held so the GC keeps the callback alive
     private nint _hook;
 
-    public MouseHook(ButtonHandler handler)
+    public MouseHook(ButtonHandler handler, Action onMove, WheelHandler onWheel)
     {
         _handler = handler;
+        _onMove = onMove;
+        _onWheel = onWheel;
         _proc = HookProc;
         _hook = Native.SetWindowsHookExW(Native.WH_MOUSE_LL, Marshal.GetFunctionPointerForDelegate(_proc),
             Native.GetModuleHandleW(null), 0);
@@ -28,14 +35,26 @@ internal sealed unsafe class MouseHook : IDisposable
 
     private nint HookProc(int code, nint wParam, nint lParam)
     {
-        if (code >= 0 && ToButton(wParam) is var (button, down))
+        if (code >= 0)
         {
             var m = (Native.MSLLHOOKSTRUCT*)lParam;
             if ((m->flags & Native.LLMHF_INJECTED) == 0)
             {
                 try
                 {
-                    if (_handler(button, down)) return 1;
+                    switch (wParam)
+                    {
+                        case Native.WM_MOUSEMOVE:
+                            _onMove();  // moves are never blocked
+                            break;
+                        case Native.WM_MOUSEWHEEL or Native.WM_MOUSEHWHEEL:
+                            var delta = (short)(m->mouseData >> 16);
+                            if (_onWheel(delta, wParam == Native.WM_MOUSEHWHEEL)) return 1;
+                            break;
+                        default:
+                            if (ToButton(wParam) is var (button, down) && _handler(button, down)) return 1;
+                            break;
+                    }
                 }
                 catch (Exception e)
                 {
