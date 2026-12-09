@@ -7,6 +7,8 @@ volume and brightness, and the fn key switches language. Free, open source, no s
 > Searching for *"Mac keyboard on Windows"*, *"Magic Keyboard Command key not working on Windows"*,
 > *"Cmd+C doesn't copy on Windows"* or *"fn key not working Magic Keyboard Windows"*? This app fixes that.
 
+Website: **[owen-ng.github.io/mac-keyboard-windows-support](https://owen-ng.github.io/mac-keyboard-windows-support/)**
+
 ---
 
 ## Install it (4 easy steps)
