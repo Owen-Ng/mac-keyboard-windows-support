@@ -37,8 +37,10 @@ public sealed class Remapper
     // Keys we re-sent under an injected Alt (Option + unmapped key); their release is re-sent too.
     private readonly HashSet<ushort> _resent = [];
 
-    // Mouse buttons whose press we re-sent under Ctrl (Command + click).
-    private readonly HashSet<MouseButton> _heldButtons = [];
+    // Mouse buttons whose press we blocked, and the button we sent instead.
+    private readonly Dictionary<MouseButton, MouseButton> _heldButtons = [];
+    // Physical Ctrl keys we lifted for a Control + click (sent as a right-click).
+    private readonly List<ushort> _ctrlLifted = [];
     private bool _clickCtrl;    // we injected Ctrl for Command + click
 
     private bool _cmd;
@@ -64,6 +66,7 @@ public sealed class Remapper
 
         if (ClassOf(vk) != Mods.None)
         {
+            if (_ctrlLifted.Contains(vk)) return Decision.Block();  // key repeat during Control + click
             if (!_osDown.Contains(vk)) _osDown.Add(vk);
             return Decision.Pass;
         }
@@ -90,20 +93,29 @@ public sealed class Remapper
     {
         if (!down)
         {
-            if (!_heldButtons.Remove(button)) return Decision.Pass;
-            var released = new List<Output> { new MouseOut(button, false) };
+            if (!_heldButtons.Remove(button, out var sent)) return Decision.Pass;
+            var released = new List<Output> { new MouseOut(sent, false) };
             if (_clickCtrl)
             {
                 _clickCtrl = false;
                 _osDown.Remove(Vk.LCtrl);
                 released.Add(new KeyOut(Vk.LCtrl, false));
             }
+            // Put back the Ctrl keys still held on the keyboard.
+            foreach (var vk in _ctrlLifted)
+            {
+                _osDown.Add(vk);
+                released.Add(new KeyOut(vk, true));
+            }
+            _ctrlLifted.Clear();
             return Decision.Block([.. released]);
         }
 
-        // Command + left click becomes Ctrl + click; other buttons stay as they are.
-        if (!_cmd || button != MouseButton.Left) return Decision.Pass;
+        if (button != MouseButton.Left) return Decision.Pass;
+        if (!_cmd && CtrlPressed) return RightClick();
+        if (!_cmd) return Decision.Pass;
 
+        // Command + left click becomes Ctrl + click.
         var outputs = new List<Output>();
         if (!Held(Mods.Ctrl))
         {
@@ -111,8 +123,23 @@ public sealed class Remapper
             _osDown.Add(Vk.LCtrl);
             outputs.Add(new KeyOut(Vk.LCtrl, true));
         }
-        _heldButtons.Add(button);
+        _heldButtons[button] = button;
         outputs.Add(new MouseOut(button, true));
+        return Decision.Block([.. outputs]);
+    }
+
+    /// <summary>Control + click: lift Ctrl and send a right-click, as on a Mac.</summary>
+    private Decision RightClick()
+    {
+        var outputs = new List<Output>();
+        foreach (var vk in _osDown.Where(m => ClassOf(m) == Mods.Ctrl).ToList())
+        {
+            _osDown.Remove(vk);
+            _ctrlLifted.Add(vk);
+            outputs.Add(new KeyOut(vk, false));
+        }
+        _heldButtons[MouseButton.Left] = MouseButton.Right;
+        outputs.Add(new MouseOut(MouseButton.Right, true));
         return Decision.Block([.. outputs]);
     }
 
@@ -120,7 +147,7 @@ public sealed class Remapper
     public IReadOnlyList<Output> Reset()
     {
         var outputs = new List<Output>();
-        foreach (var b in _heldButtons) outputs.Add(new MouseOut(b, false));
+        foreach (var sent in _heldButtons.Values) outputs.Add(new MouseOut(sent, false));
         if (_clickCtrl) outputs.Add(new KeyOut(Vk.LCtrl, false));
         foreach (var vk in _resent) outputs.Add(new KeyOut(vk, false));
         if (_optionAlt || _switcherAlt) outputs.Add(new KeyOut(Vk.LAlt, false));
@@ -129,6 +156,7 @@ public sealed class Remapper
         _swallowed.Clear();
         _resent.Clear();
         _heldButtons.Clear();
+        _ctrlLifted.Clear();
         _clickCtrl = false;
         _cmd = _fn = _fnUsed = _option = _optionAlt = _switcherAlt = false;
         return outputs;
@@ -174,6 +202,7 @@ public sealed class Remapper
     private Decision OnRelease(ushort vk)
     {
         if (_swallowed.Remove(vk)) return Decision.Block();
+        if (_ctrlLifted.Remove(vk)) return Decision.Block();  // Windows already has it up
         if (_resent.Remove(vk)) return Decision.Block(new KeyOut(vk, false));
         _osDown.Remove(vk);
         return Decision.Pass;
@@ -183,9 +212,21 @@ public sealed class Remapper
 
     private Action CommandAction(ushort vk) => vk switch
     {
+        Vk.Q when CtrlPressed => new Run(Command.LockScreen),
         Vk.Q => new Chord(Mods.Alt, Vk.F4),
         Vk.Z when Held(Mods.Shift) => new Chord(Mods.Ctrl, Vk.Y),
+        Vk.Space when CtrlPressed => new Chord(Mods.Win, Vk.Period),  // emoji picker
         Vk.Space => new Run(Command.ToggleSearch),
+        Vk.F when CtrlPressed => new Chord(Mods.None, Vk.F11),       // full screen
+        Vk.F when _option => new Chord(Mods.Ctrl, Vk.H),              // find and replace
+        Vk.Y when !Held(Mods.Shift) => new Chord(Mods.Ctrl, Vk.H),    // browser history
+        Vk.M when !Held(Mods.Shift) => new Run(Command.MinimizeWindow),
+        Vk.H when !Held(Mods.Shift) => new Run(Command.HideApp),
+        Vk.D3 when Held(Mods.Shift) => new Chord(Mods.Win, Vk.PrintScreen),
+        Vk.D4 when Held(Mods.Shift) => new Chord(Mods.Win | Mods.Shift, Vk.S),
+        Vk.D5 when Held(Mods.Shift) => new Run(Command.OpenSnippingTool),
+        Vk.Left when _option => new Chord(Mods.Ctrl, Vk.PageUp),      // previous tab
+        Vk.Right when _option => new Chord(Mods.Ctrl, Vk.PageDown),   // next tab
         Vk.Escape when _option => new Chord(Mods.Ctrl | Mods.Shift, Vk.Escape),  // Force Quit -> Task Manager
         Vk.Escape => Nothing,
         Vk.Left => new Chord(Mods.None, Vk.Home, KeepShift: true),
@@ -307,6 +348,9 @@ public sealed class Remapper
     }
 
     private bool Held(Mods cls) => _osDown.Any(m => ClassOf(m) == cls);
+
+    // Control held on the keyboard, not the Ctrl we inject for Command + click.
+    private bool CtrlPressed => Held(Mods.Ctrl) && !_clickCtrl;
 
     private static Mods ClassOf(ushort vk) => vk switch
     {

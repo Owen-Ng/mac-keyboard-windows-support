@@ -16,11 +16,18 @@ public static class Vk
     public const ushort Up = 0x26;
     public const ushort Right = 0x27;
     public const ushort Down = 0x28;
+    public const ushort PrintScreen = 0x2C;
     public const ushort Delete = 0x2E;
+
+    public const ushort D3 = 0x33;
+    public const ushort D4 = 0x34;
+    public const ushort D5 = 0x35;
 
     public const ushort A = 0x41;
     public const ushort C = 0x43;
+    public const ushort F = 0x46;
     public const ushort H = 0x48;
+    public const ushort M = 0x4D;
     public const ushort Q = 0x51;
     public const ushort S = 0x53;
     public const ushort T = 0x54;
@@ -35,6 +42,7 @@ public static class Vk
 
     public const ushort F1 = 0x70;
     public const ushort F4 = 0x73;
+    public const ushort F11 = 0x7A;
     public const ushort F12 = 0x7B;
 
     public const ushort LShift = 0xA0;
@@ -51,6 +59,7 @@ public static class Vk
     public const ushort MediaPrev = 0xB1;
     public const ushort MediaPlayPause = 0xB3;
 
+    public const ushort Period = 0xBE;
     public const ushort OpenBracket = 0xDB;   // [ {
     public const ushort CloseBracket = 0xDD;  // ] }
 
@@ -61,12 +70,12 @@ public static class Vk
     {
         Backspace => "Backspace", Tab => "Tab", Enter => "Enter", Escape => "Esc", Space => "Space",
         PageUp => "PageUp", PageDown => "PageDown", End => "End", Home => "Home",
-        Left => "Left", Up => "Up", Right => "Right", Down => "Down", Delete => "Delete",
+        Left => "Left", Up => "Up", Right => "Right", Down => "Down", Delete => "Delete", PrintScreen => "PrintScreen",
         LWin => "LWin", RWin => "RWin",
         LShift => "LShift", RShift => "RShift", LCtrl => "LCtrl", RCtrl => "RCtrl", LAlt => "LAlt", RAlt => "RAlt",
         VolumeMute => "VolumeMute", VolumeDown => "VolumeDown", VolumeUp => "VolumeUp",
         MediaNext => "MediaNext", MediaPrev => "MediaPrev", MediaPlayPause => "MediaPlayPause",
-        OpenBracket => "[", CloseBracket => "]",
+        OpenBracket => "[", CloseBracket => "]", Period => ".",
         _ when IsFunctionKey(vk) => $"F{vk - F1 + 1}",
         _ when IsLetterOrDigit(vk) => ((char)vk).ToString(),
         _ => $"0x{vk:X2}",

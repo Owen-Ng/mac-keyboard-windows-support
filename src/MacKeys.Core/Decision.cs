@@ -30,6 +30,13 @@ public enum Command
     ToggleDoNotDisturb,
     /// <summary>Open Windows Search, or close it if it is already open (like Spotlight).</summary>
     ToggleSearch,
+    /// <summary>Snipping Tool, for screenshots and screen recording (Command + Shift + 5).</summary>
+    OpenSnippingTool,
+    LockScreen,
+    /// <summary>Minimize the front window.</summary>
+    MinimizeWindow,
+    /// <summary>Minimize every window of the front app (Windows has no "hide").</summary>
+    HideApp,
 }
 
 /// <summary>What to do with one physical key event.</summary>

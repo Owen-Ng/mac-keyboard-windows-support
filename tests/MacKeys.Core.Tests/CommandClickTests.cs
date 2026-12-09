@@ -58,6 +58,14 @@ public class CommandClickTests : RemapperTestBase
     }
 
     [Fact]
+    public void Cmd_Q_during_a_Cmd_click_quits_instead_of_locking()
+    {
+        Down(Vk.LWin);
+        MouseDown(MouseButton.Left);
+        Assert.Equal("block: -LCtrl +LAlt +F4 -F4 -LAlt +LCtrl", Down(Vk.Q));
+    }
+
+    [Fact]
     public void Reset_during_a_Cmd_click_releases_the_button_and_Ctrl()
     {
         Down(Vk.LWin);

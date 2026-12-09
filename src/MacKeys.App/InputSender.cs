@@ -66,6 +66,6 @@ internal static unsafe class InputSender
     // Keys with an E0 scan-code prefix. Without the flag, arrows and Home/End act like the number pad.
     private static bool IsExtended(ushort vk) => vk is
         Vk.Left or Vk.Up or Vk.Right or Vk.Down or Vk.Home or Vk.End or Vk.PageUp or Vk.PageDown or
-        Vk.Delete or 0x2D /* Insert */ or Vk.LWin or Vk.RWin or Vk.RCtrl or Vk.RAlt or 0x5D /* Apps */ or
+        Vk.Delete or 0x2D /* Insert */ or Vk.PrintScreen or Vk.LWin or Vk.RWin or Vk.RCtrl or Vk.RAlt or 0x5D /* Apps */ or
         Vk.VolumeMute or Vk.VolumeDown or Vk.VolumeUp or Vk.MediaNext or Vk.MediaPrev or Vk.MediaPlayPause;
 }

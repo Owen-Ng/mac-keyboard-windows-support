@@ -111,8 +111,37 @@ internal static unsafe class Native
     [DllImport("user32.dll")]
     public static extern uint MapVirtualKeyW(uint code, uint mapType);
 
+    public const int SW_MINIMIZE = 6;
+    public const int GWL_STYLE = -16;
+    public const uint GW_OWNER = 4;
+    public const long WS_MINIMIZEBOX = 0x00020000;
+
+    public delegate bool EnumWindowsProc(nint hwnd, nint data);
+
     [DllImport("user32.dll")]
     public static extern nint GetForegroundWindow();
+
+    [DllImport("user32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    public static extern bool LockWorkStation();
+
+    [DllImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    public static extern bool ShowWindowAsync(nint hwnd, int command);
+
+    [DllImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    public static extern bool EnumWindows(EnumWindowsProc proc, nint data);
+
+    [DllImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    public static extern bool IsWindowVisible(nint hwnd);
+
+    [DllImport("user32.dll")]
+    public static extern nint GetWindow(nint hwnd, uint command);
+
+    [DllImport("user32.dll")]
+    public static extern nint GetWindowLongPtrW(nint hwnd, int index);
 
     [DllImport("user32.dll")]
     public static extern uint GetWindowThreadProcessId(nint hwnd, out uint processId);

@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Management;
 using MacKeys.Core;
 
@@ -22,6 +23,20 @@ internal static class SystemCommands
             case Command.ToggleSearch:
                 ToggleSearch();
                 break;
+            case Command.OpenSnippingTool:
+                Process.Start("explorer.exe", @"shell:AppsFolder\Microsoft.ScreenSketch_8wekyb3d8bbwe!App");
+                break;
+            case Command.LockScreen:
+                // Windows ignores an injected Win+L, so call the lock function directly.
+                Native.LockWorkStation();
+                break;
+            case Command.MinimizeWindow:
+                var front = Native.GetForegroundWindow();
+                if (CanMinimize(front)) Native.ShowWindowAsync(front, Native.SW_MINIMIZE);
+                break;
+            case Command.HideApp:
+                MinimizeAllWindowsOfFrontApp();
+                break;
             case Command.ToggleDoNotDisturb:
                 // Windows has no public API to toggle Do Not Disturb, so open the notification
                 // centre (Win+N), where its bell button is.
@@ -29,6 +44,23 @@ internal static class SystemCommands
                 break;
         }
     }
+
+    // Windows has no "hide app", so minimize every main window of the front app.
+    private static void MinimizeAllWindowsOfFrontApp()
+    {
+        Native.GetWindowThreadProcessId(Native.GetForegroundWindow(), out var frontPid);
+        Native.EnumWindows((hwnd, _) =>
+        {
+            Native.GetWindowThreadProcessId(hwnd, out var pid);
+            if (pid == frontPid && Native.IsWindowVisible(hwnd) && Native.GetWindow(hwnd, Native.GW_OWNER) == 0 && CanMinimize(hwnd))
+                Native.ShowWindowAsync(hwnd, Native.SW_MINIMIZE);
+            return true;
+        }, 0);
+    }
+
+    // Only windows with a minimize button: skips the taskbar and desktop, which share Explorer's process.
+    private static bool CanMinimize(nint hwnd) =>
+        hwnd != 0 && (Native.GetWindowLongPtrW(hwnd, Native.GWL_STYLE) & Native.WS_MINIMIZEBOX) != 0;
 
     // Win+S opens Search but pressing it again leaves Search open; Esc closes it.
     private static void ToggleSearch()
