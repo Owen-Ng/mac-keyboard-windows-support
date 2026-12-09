@@ -50,6 +50,7 @@ internal sealed class TrayApp : ApplicationContext
         if (!_settings.Enabled) return false;
 
         var decision = _remapper.Process(vk, down);
+        if (DebugLog.Enabled) DebugLog.Write($"{(down ? "down" : "up  ")} {Vk.Name(vk),-10} -> {decision}");
         Perform(decision.Outputs);
         return decision.Suppress;
     }

@@ -31,7 +31,9 @@ internal static unsafe class KeySender
                 },
             };
         }
-        Native.SendInput((uint)list.Count, inputs, sizeof(Native.INPUT));
+        var sent = Native.SendInput((uint)list.Count, inputs, sizeof(Native.INPUT));
+        if (sent != list.Count)
+            DebugLog.Write($"    SendInput sent {sent} of {list.Count} (error {System.Runtime.InteropServices.Marshal.GetLastPInvokeError()})");
     }
 
     // Keys with an E0 scan-code prefix. Without the flag, arrows and Home/End act like the number pad.

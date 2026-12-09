@@ -30,16 +30,22 @@ internal sealed unsafe class KeyboardHook : IDisposable
         if (code >= 0)
         {
             var k = (Native.KBDLLHOOKSTRUCT*)lParam;
-            if ((k->flags & Native.LLKHF_INJECTED) == 0)
+            if ((k->flags & Native.LLKHF_INJECTED) != 0)
+            {
+                if (DebugLog.Enabled)
+                    DebugLog.Write($"    seen injected {(wParam is Native.WM_KEYDOWN or Native.WM_SYSKEYDOWN ? "down" : "up  ")} {Core.Vk.Name((ushort)k->vkCode)}");
+            }
+            else
             {
                 var down = wParam is Native.WM_KEYDOWN or Native.WM_SYSKEYDOWN;
                 try
                 {
                     if (_handler((ushort)k->vkCode, down)) return 1;
                 }
-                catch
+                catch (Exception e)
                 {
                     // Never let an exception kill the hook: pass the key through instead.
+                    DebugLog.Write($"ERROR {e}");
                 }
             }
         }
