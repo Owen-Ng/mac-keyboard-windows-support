@@ -153,3 +153,6 @@ If the keyboard misbehaves, click the ⌘ icon to turn it off, or press ⌘ ⌥ 
 ## License
 
 [MIT](LICENSE): free to use, change and share.
+
+## Plan only used by deevlopers
+https://claude.ai/artifact/7GKYQbHhQ1tUDoaAEXpGKp#7f68773f-77ba
