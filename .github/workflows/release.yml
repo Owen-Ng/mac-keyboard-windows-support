@@ -1,0 +1,68 @@
+# Builds MacKeys.exe and publishes it as a GitHub release when a version tag is pushed:
+#   git tag v1.1.0
+#   git push origin v1.1.0
+# The website's Download button points at releases/latest, so it serves the new file straight away.
+name: Release
+
+on:
+  push:
+    tags: ['v*.*.*']
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: windows-latest
+    env:
+      TAG: ${{ github.ref_name }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Check the tag is a version
+        shell: pwsh
+        run: |
+          if ($env:TAG -notmatch '^v(\d+\.\d+\.\d+)$') { throw "Tag '$env:TAG' is not vMAJOR.MINOR.PATCH" }
+          "VERSION=$($Matches[1])" | Out-File -Append -Encoding utf8 $env:GITHUB_ENV
+
+      - name: Test
+        run: dotnet test --nologo
+
+      - name: Build MacKeys.exe
+        shell: pwsh
+        run: |
+          dotnet publish src/MacKeys.App -c Release -r win-x64 --self-contained true `
+            -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true `
+            -p:EnableCompressionInSingleFile=true -p:Version=$env:VERSION `
+            -o artifacts/publish --nologo
+          if ($LASTEXITCODE -ne 0) { throw 'Build failed.' }
+
+      - name: Publish the release
+        shell: pwsh
+        run: |
+          $notes = @"
+          **[Download MacKeys.exe](https://github.com/$env:GITHUB_REPOSITORY/releases/download/$env:TAG/MacKeys.exe)** (Windows 10 / 11, 64-bit). One file, nothing else to install.
+
+          ### How to install
+          1. Download **MacKeys.exe** (below).
+          2. Double-click it. If Windows says *"Windows protected your PC"*, click **More info**, then **Run anyway**.
+          3. Right-click the **⌘** icon next to the clock and click **Start with Windows**, then **Yes**.
+
+          ### Updating from an older version
+          1. Right-click the **⌘** icon and click **Quit**.
+          2. Double-click the new **MacKeys.exe**.
+          3. Right-click the **⌘** icon and click **Start with Windows** twice (off, then on), so the new version replaces the old one.
+
+          Full key list in the [README](https://github.com/$env:GITHUB_REPOSITORY#what-your-keys-do).
+          "@
+          gh release create $env:TAG artifacts/publish/MacKeys.exe `
+            --title "Mac Keys $env:VERSION" --notes $notes --generate-notes --verify-tag

@@ -139,7 +139,7 @@ Those are general tools: you'd set up every Mac shortcut yourself, and things li
 Built with C# and .NET 10. It uses a low-level keyboard and mouse hook plus `SendInput`.
 
 ```powershell
-dotnet test                                                   # 125 unit tests for the remapping engine
+dotnet test                                                   # 134 unit tests for the remapping engine
 powershell -ExecutionPolicy Bypass -File .\scripts\install.ps1  # build and install locally
 ```
 
@@ -149,6 +149,14 @@ powershell -ExecutionPolicy Bypass -File .\scripts\install.ps1  # build and inst
 | `src/MacKeys.App` | Tray app: keyboard and mouse hooks, key injection, brightness, start with Windows |
 | `src/MacKeys.Probe` | Console tool that logs exactly what a keyboard sends to Windows |
 | `tests/MacKeys.Core.Tests` | xUnit tests |
+
+**Releasing:** merge to `main`, then push a version tag. GitHub Actions runs the tests, builds `MacKeys.exe` and publishes the release, which the website's Download button picks up.
+
+```powershell
+git switch main; git pull
+git tag v1.1.0
+git push origin v1.1.0
+```
 
 **Troubleshooting:** run `MacKeys.exe --log` to record every key and what was sent to `%APPDATA%\MacKeys\debug.log`.
 If the keyboard misbehaves, click the ⌘ icon to turn it off, or press ⌘ ⌥ Esc to open Task Manager.
