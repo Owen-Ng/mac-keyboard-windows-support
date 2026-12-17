@@ -73,6 +73,9 @@ A small **⌘** icon appears at the bottom-right of the screen, next to the cloc
 | ⌘ { / ⌘ } | Back / forward (browser, VS Code) |
 | ⌥ ⌘ ← / → | Previous / next tab |
 | ⌘ + click | Open link in a new tab, select several files |
+| ⌘ + scroll | Zoom in / out |
+| ⌥ + click | Alt + click (add a cursor in VS Code) |
+| ⌘ ⌥ + any other key | Ctrl + Alt + that key |
 | ⌘ held over a link | Hand pointer, like on a Mac |
 | ⌃ + click | Right-click |
 | ⌘ ⇧ 3 / ⌘ ⇧ 4 / ⌘ ⇧ 5 | Screenshot: whole screen / area / Snipping Tool |

@@ -60,27 +60,35 @@ public class CommandHoverTests : RemapperTestBase
     }
 
     [Fact]
-    public void Scrolling_with_Cmd_held_lets_go_of_Ctrl_so_the_page_does_not_zoom()
+    public void Scrolling_after_hovering_keeps_the_hover_Ctrl_so_the_page_zooms()
     {
         Down(Vk.LWin);
         Move();
-        Assert.Equal("block: -LCtrl Wheel(120)", Wheel(120));
-        Assert.Equal("pass: +LCtrl", Move());
+        Assert.Equal("pass", Wheel(120));
+        Assert.Equal("block: -LCtrl", Up(Vk.LWin));
     }
 
     [Fact]
-    public void Scrolling_without_hover_Ctrl_passes_through()
+    public void Scrolling_with_Cmd_held_and_no_hover_Ctrl_sends_Ctrl_wheel()
+    {
+        Down(Vk.LWin);
+        Assert.Equal("block: +LCtrl Wheel(-120) -LCtrl", Wheel(-120));
+    }
+
+    [Fact]
+    public void Scrolling_without_Cmd_passes_through()
     {
         Assert.Equal("pass", Wheel(-120));
     }
 
     [Fact]
-    public void Right_click_after_hovering_is_a_plain_right_click()
+    public void Right_click_after_hovering_reuses_the_hover_Ctrl()
     {
         Down(Vk.LWin);
         Move();
-        Assert.Equal("block: -LCtrl +RightButton", MouseDown(MouseButton.Right));
+        Assert.Equal("block: +RightButton", MouseDown(MouseButton.Right));
         Assert.Equal("block: -RightButton", MouseUp(MouseButton.Right));
+        Assert.Equal("block: -LCtrl", Up(Vk.LWin));
     }
 
     [Fact]

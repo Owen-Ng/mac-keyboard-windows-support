@@ -105,6 +105,25 @@ public class MacExtrasTests : RemapperTestBase
         Assert.Equal("block: -LCtrl +F11 -F11 +LCtrl", Down(Vk.F));
     }
 
+    [Fact]
+    public void Cmd_Option_unmapped_key_sends_Ctrl_Alt_key()
+    {
+        Down(Vk.LWin);
+        Down(Vk.LAlt);
+        Assert.Equal("block: +LCtrl +LAlt +T -T -LAlt -LCtrl", Down(Vk.T));
+        Assert.Equal("block", Up(Vk.T));
+        Assert.Equal("block", Up(Vk.LAlt));
+    }
+
+    [Fact]
+    public void Cmd_Option_Shift_key_keeps_Shift()
+    {
+        Down(Vk.LShift);
+        Down(Vk.LWin);
+        Down(Vk.LAlt);
+        Assert.Equal("block: +LCtrl +LAlt +S -S -LAlt -LCtrl", Down(Vk.S));
+    }
+
     [Theory]
     [InlineData(Vk.Left, "block: +LCtrl +PageUp -PageUp -LCtrl")]
     [InlineData(Vk.Right, "block: +LCtrl +PageDown -PageDown -LCtrl")]

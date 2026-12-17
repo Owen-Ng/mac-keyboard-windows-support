@@ -42,6 +42,7 @@ public sealed class Remapper
     // Physical Ctrl keys we lifted for a Control + click (sent as a right-click).
     private readonly List<ushort> _ctrlLifted = [];
     private bool _clickCtrl;    // we injected Ctrl for Command + click
+    private bool _clickAlt;     // we injected Alt for Option + click
 
     private bool _cmd;
     private bool _fn;
@@ -109,6 +110,11 @@ public sealed class Remapper
         {
             if (!_heldButtons.Remove(button, out var sent)) return Decision.Pass;
             var released = new List<Output> { new MouseOut(sent, false) };
+            if (_clickAlt)
+            {
+                _clickAlt = false;
+                released.AddRange(ReleaseInjectedAlt());
+            }
             if (_clickCtrl)
             {
                 _clickCtrl = false;
@@ -125,23 +131,22 @@ public sealed class Remapper
             return Decision.Block([.. released]);
         }
 
-        if (button != MouseButton.Left)
-        {
-            if (!_hoverCtrl) return Decision.Pass;
-            var lifted = DropHoverCtrl();
-            _heldButtons[button] = button;
-            return Decision.Block([.. lifted, new MouseOut(button, true)]);
-        }
-        if (!_cmd && CtrlPressed) return RightClick();
-        if (!_cmd) return Decision.Pass;
+        if (button == MouseButton.Left && !_cmd && CtrlPressed) return RightClick();
+        if (!_cmd && !_option) return Decision.Pass;
 
-        // Command + left click becomes Ctrl + click.
+        // Command + click becomes Ctrl + click, Option + click becomes Alt + click (any button).
         var outputs = new List<Output>();
-        if (!Held(Mods.Ctrl))
+        if (_cmd && !Held(Mods.Ctrl))
         {
             _clickCtrl = true;
             _osDown.Add(Vk.LCtrl);
             outputs.Add(new KeyOut(Vk.LCtrl, true));
+        }
+        if (_option && !Held(Mods.Alt))
+        {
+            _clickAlt = true;
+            _osDown.Add(Vk.LAlt);
+            outputs.Add(new KeyOut(Vk.LAlt, true));
         }
         _heldButtons[button] = button;
         outputs.Add(new MouseOut(button, true));
@@ -172,11 +177,11 @@ public sealed class Remapper
         return new Decision(false, [new KeyOut(Vk.LCtrl, true)]);
     }
 
-    /// <summary>Feed scroll-wheel turns. Ctrl + wheel zooms on Windows, so the hover Ctrl is let go first.</summary>
+    /// <summary>Feed scroll-wheel turns. Command + wheel becomes Ctrl + wheel, which zooms on Windows.</summary>
     public Decision ProcessWheel(int delta, bool horizontal)
     {
-        if (!_hoverCtrl) return Decision.Pass;
-        return Decision.Block([.. DropHoverCtrl(), new WheelOut(delta, horizontal)]);
+        if (!_cmd || _switcherAlt || Held(Mods.Ctrl)) return Decision.Pass;  // Ctrl is already down (hover)
+        return Decision.Block(new KeyOut(Vk.LCtrl, true), new WheelOut(delta, horizontal), new KeyOut(Vk.LCtrl, false));
     }
 
     private List<Output> DropHoverCtrl()
@@ -194,14 +199,14 @@ public sealed class Remapper
         foreach (var sent in _heldButtons.Values) outputs.Add(new MouseOut(sent, false));
         if (_clickCtrl || _hoverCtrl) outputs.Add(new KeyOut(Vk.LCtrl, false));
         foreach (var vk in _resent) outputs.Add(new KeyOut(vk, false));
-        if (_optionAlt || _switcherAlt) outputs.Add(new KeyOut(Vk.LAlt, false));
+        if (_optionAlt || _switcherAlt || _clickAlt) outputs.Add(new KeyOut(Vk.LAlt, false));
 
         _osDown.Clear();
         _swallowed.Clear();
         _resent.Clear();
         _heldButtons.Clear();
         _ctrlLifted.Clear();
-        _clickCtrl = _hoverCtrl = false;
+        _clickCtrl = _clickAlt = _hoverCtrl = false;
         _cmd = _fn = _fnUsed = _option = _optionAlt = _switcherAlt = false;
         return outputs;
     }
@@ -243,7 +248,7 @@ public sealed class Remapper
 
     private IEnumerable<Output> ReleaseInjectedAlt()
     {
-        if (_optionAlt || _switcherAlt) yield break;  // the other one still needs it
+        if (_optionAlt || _switcherAlt || _clickAlt) yield break;  // another one still needs it
         _osDown.Remove(Vk.LAlt);
         yield return new KeyOut(Vk.LAlt, false);
     }
@@ -285,7 +290,7 @@ public sealed class Remapper
         Vk.Backspace => new Sequence([new Chord(Mods.Shift, Vk.Home), new Chord(Mods.None, Vk.Backspace)]),
         Vk.OpenBracket => new Chord(Mods.Alt, Vk.Left),
         Vk.CloseBracket => new Chord(Mods.Alt, Vk.Right),
-        _ => new Chord(Mods.Ctrl, vk, KeepShift: true),
+        _ => new Chord(_option ? Mods.Ctrl | Mods.Alt : Mods.Ctrl, vk, KeepShift: true),
     };
 
     private static Action? FnAction(ushort vk) => vk switch
